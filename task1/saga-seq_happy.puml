@@ -1,0 +1,74 @@
+@startuml Saga_Happy_Path
+title Saga-хореография: Успешное оформление заказа (Happy Path)
+
+actor "Покупатель" as Buyer
+actor "Продавец" as Seller
+participant "Order Service" as Order
+queue "Apache Kafka" as Kafka
+participant "Inventory Service" as Inventory
+participant "Payment Service" as Payment
+participant "Платежный шлюз" as ExtPay
+participant "Delivery Service" as Delivery
+participant "Логистика" as ExtLog
+participant "Notification Service" as Notify
+
+Buyer -> Order: POST /orders (Подтверждение заказа)
+activate Order
+Order -> Order: Сохранить заказ (статус: CREATED)
+Order ->> Kafka: OrderCreated
+deactivate Order
+
+par Обработка OrderCreated
+    Kafka ->> Inventory: OrderCreated
+    activate Inventory
+    Inventory -> Inventory: Проверить и зарезервировать товары
+    Inventory ->> Kafka: StockReserved
+    deactivate Inventory
+else
+    Kafka ->> Notify: OrderCreated
+    Notify -> Buyer: Push: Заказ принят в обработку
+end
+
+par Обработка StockReserved
+    Kafka ->> Order: StockReserved
+    Order -> Order: Статус: AWAITING_PAYMENT
+else
+    Kafka ->> Payment: StockReserved
+    activate Payment
+    Payment -> ExtPay: Инициация платежа (ссылка или автосписание)
+    ExtPay -->> Payment: Webhook: Успешно оплачено
+    Payment -> Payment: Сохранить транзакцию
+    Payment ->> Kafka: PaymentSucceeded
+    deactivate Payment
+end
+
+par Обработка PaymentSucceeded
+    Kafka ->> Order: PaymentSucceeded
+    Order -> Order: Статус: PAID_AND_PREPARING
+else
+    Kafka ->> Delivery: PaymentSucceeded
+    activate Delivery
+    Delivery -> ExtLog: Создать заявку на доставку
+    ExtLog -->> Delivery: Трек-номер и дата доставки
+    Delivery -> Delivery: Сохранить данные доставки
+    Delivery ->> Kafka: DeliveryCreated
+    deactivate Delivery
+else
+    Kafka ->> Notify: PaymentSucceeded
+    Notify -> Buyer: Push: Заказ оплачен
+    Notify -> Seller: Push/Email: Новый оплаченный заказ, подготовьте товар
+end
+
+par Обработка DeliveryCreated
+    Kafka ->> Order: DeliveryCreated
+    Order -> Order: Статус: READY_FOR_DELIVERY (сохранить трек-номер)
+else
+    Kafka ->> Notify: DeliveryCreated
+    Notify -> Buyer: Push: Заказ передан в доставку (трек-номер)
+end
+
+
+
+
+
+@enduml

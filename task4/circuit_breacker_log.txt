@@ -1,0 +1,71 @@
+[2026-12-18 17:25:22,147] f3c28080e991/INFO/locust.main: Starting Locust 2.48.0
+
+[2026-12-18 17:25:22,149] f3c28080e991/INFO/locust.main: Starting web interface at http://0.0.0.0:8089, press enter to open your default browser.
+
+[2026-12-18 17:26:04,348] f3c28080e991/INFO/locust.runners: Ramping to 1 users at a rate of 1.00 per second
+
+[2026-12-18 17:26:04,349] f3c28080e991/INFO/locust.runners: All users spawned: {"CircuitBreakerUser": 1} (1 total users)
+
+[2026-12-18 17:26:04,349] f3c28080e991/INFO/root: --- Шаг 1: Отправка 6 ошибочных запросов для срабатывания Circuit Breaker ---
+
+[2026-12-18 17:26:04,365] f3c28080e991/INFO/root: Ошибка #1: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:04,370] f3c28080e991/INFO/root: Ошибка #2: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:04,375] f3c28080e991/INFO/root: Ошибка #3: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:04,380] f3c28080e991/INFO/root: Ошибка #4: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:04,385] f3c28080e991/INFO/root: Ошибка #5: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:04,390] f3c28080e991/INFO/root: Ошибка #6: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:04,391] f3c28080e991/INFO/root: --- Шаг 2: Проверка разомкнутого состояния (запрос на /logistics/fast) ---
+
+[2026-12-18 17:26:04,399] f3c28080e991/WARNING/root: Ожидался fallback, но получен ответ: 200 {"status": "success", "endpoint": "fast", "message": "Quick response"}
+
+[2026-12-18 17:26:04,399] f3c28080e991/INFO/root: --- Шаг 3: Ожидание 31 сек (fail_timeout=30s) для восстановления ---
+
+[2026-12-18 17:26:35,403] f3c28080e991/INFO/root: Circuit Breaker CLOSED (восстановлен)! Ответ: {"status": "success", "endpoint": "fast", "message": "Quick response"}
+
+[2026-12-18 17:26:36,173] f3c28080e991/INFO/root: --- Шаг 1: Отправка 6 ошибочных запросов для срабатывания Circuit Breaker ---
+
+[2026-12-18 17:26:36,178] f3c28080e991/INFO/root: Ошибка #1: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:36,183] f3c28080e991/INFO/root: Ошибка #2: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:36,187] f3c28080e991/INFO/root: Ошибка #3: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:36,190] f3c28080e991/INFO/root: Ошибка #4: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:36,194] f3c28080e991/INFO/root: Ошибка #5: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:36,198] f3c28080e991/INFO/root: Ошибка #6: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:26:36,198] f3c28080e991/INFO/root: --- Шаг 2: Проверка разомкнутого состояния (запрос на /logistics/fast) ---
+
+[2026-12-18 17:26:36,202] f3c28080e991/WARNING/root: Ожидался fallback, но получен ответ: 200 {"status": "success", "endpoint": "fast", "message": "Quick response"}
+
+[2026-12-18 17:26:36,202] f3c28080e991/INFO/root: --- Шаг 3: Ожидание 31 сек (fail_timeout=30s) для восстановления ---
+
+[2026-12-18 17:27:07,207] f3c28080e991/INFO/root: Circuit Breaker CLOSED (восстановлен)! Ответ: {"status": "success", "endpoint": "fast", "message": "Quick response"}
+
+[2026-12-18 17:27:07,729] f3c28080e991/INFO/root: --- Шаг 1: Отправка 6 ошибочных запросов для срабатывания Circuit Breaker ---
+
+[2026-12-18 17:27:07,733] f3c28080e991/INFO/root: Ошибка #1: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:27:07,737] f3c28080e991/INFO/root: Ошибка #2: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:27:07,741] f3c28080e991/INFO/root: Ошибка #3: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:27:07,744] f3c28080e991/INFO/root: Ошибка #4: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:27:07,748] f3c28080e991/INFO/root: Ошибка #5: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:27:07,753] f3c28080e991/INFO/root: Ошибка #6: HTTP 503 | Body: {"status": "fallback", "service": "logistics", "circuit_breaker": "OPEN", "message": "Logistics service is temporarily unavailable. Fallback response returned."}
+
+[2026-12-18 17:27:07,753] f3c28080e991/INFO/root: --- Шаг 2: Проверка разомкнутого состояния (запрос на /logistics/fast) ---
+
+[2026-12-18 17:27:07,757] f3c28080e991/WARNING/root: Ожидался fallback, но получен ответ: 200 {"status": "success", "endpoint": "fast", "message": "Quick response"}
+
+[2026-12-18 17:27:07,757] f3c28080e991/INFO/root: --- Шаг 3: Ожидание 31 сек (fail_timeout=30s) для восстановления ---

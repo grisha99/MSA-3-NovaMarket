@@ -1,0 +1,97 @@
+@startuml C2_NovaMarket_EDA
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Контейнерная диаграмма (C2) — NovaMarket (Event-Driven Architecture)
+
+Person(buyer, "Покупатель", "Просматривает каталог, оформляет и отслеживает заказы")
+Person(seller, "Продавец", "Размещает товары, получает уведомления о новых заказах")
+
+System_Boundary(novamarket, "NovaMarket Platform (Kubernetes Cluster)") {
+    
+    Container(mobile_app, "Mobile App", "iOS / Android", "Клиентское мобильное приложение")
+    Container(api_gateway, "API Gateway", "NGINX", "Маршрутизация запросов, SSL-терминация, Rate Limiting")
+
+    ' Микросервисы
+    Container(catalog_svc, "Catalog Service", "Java 21, Spring Boot", "Каталог товаров, поиск, фильтрация, актуальные цены и наличие")
+    Container(review_svc, "Review Service", "Java 21, Spring Boot", "Отзывы и оценки товаров")
+    Container(cart_svc, "Cart Service", "Java 21, Spring Boot", "Управление корзиной покупателя")
+    Container(order_svc, "Order Service", "Java 21, Spring Boot", "Управление заказами и отслеживание их статусов")
+    Container(inventory_svc, "Inventory Service", "Java 21, Spring Boot", "Учет складских остатков и резервирование товаров")
+    Container(payment_svc, "Payment Service", "Java 21, Spring Boot", "Обработка платежей, привязка карт, возвраты")
+    Container(delivery_svc, "Delivery Service", "Java 21, Spring Boot", "Управление доставкой и трекингом")
+    Container(notification_svc, "Notification Service", "Java 21, Spring Boot", "Отправка уведомлений покупателям и продавцам")
+
+    ' Брокер сообщений (Вариант 1: Топики Kafka)
+    ContainerQueue(topic_catalog, "Topic: catalog-events", "Apache Kafka", "События изменения товаров и остатков")
+    ContainerQueue(topic_orders, "Topic: order-events", "Apache Kafka", "События жизненного цикла заказа")
+    ContainerQueue(topic_inventory, "Topic: inventory-events", "Apache Kafka", "События резервирования и снятия резерва")
+    ContainerQueue(topic_payments, "Topic: payment-events", "Apache Kafka", "События оплаты и возвратов")
+    ContainerQueue(topic_delivery, "Topic: delivery-events", "Apache Kafka", "События создания заявки и статусов доставки")
+
+    ' Базы данных (Database per Service)
+    ContainerDb(catalog_db, "Catalog DB", "PostgreSQL / Elasticsearch", "Данные каталога и поисковые индексы")
+    ContainerDb(review_db, "Review DB", "PostgreSQL", "Отзывы и рейтинги")
+    ContainerDb(cart_db, "Cart DB", "Redis", "Быстрое хранение корзин")
+    ContainerDb(order_db, "Order DB", "PostgreSQL", "Заказы и история статусов")
+    ContainerDb(inventory_db, "Inventory DB", "PostgreSQL", "Остатки и резервы")
+    ContainerDb(payment_db, "Payment DB", "PostgreSQL", "Транзакции и токены карт")
+    ContainerDb(delivery_db, "Delivery DB", "PostgreSQL", "Заявки на доставку и трек-номера")
+}
+
+System_Ext(payment_gateway, "Платежный шлюз", "Внешний эквайринг (прием платежей, рекуррентные списания)")
+System_Ext(logistics_provider, "Логистический провайдер", "Внешняя служба доставки (расчет, создание накладных, трекинг)")
+
+' Взаимодействие пользователей
+Rel(buyer, mobile_app, "Использует", "HTTPS")
+Rel(seller, mobile_app, "Использует", "HTTPS")
+Rel(mobile_app, api_gateway, "API запросы", "REST / JSON")
+
+' Синхронные вызовы от Gateway к сервисам
+Rel(api_gateway, catalog_svc, "Чтение каталога", "REST")
+Rel(api_gateway, review_svc, "Чтение/создание отзывов", "REST")
+Rel(api_gateway, cart_svc, "Работа с корзиной", "REST")
+Rel(api_gateway, order_svc, "Оформление и статус заказа", "REST")
+Rel(api_gateway, payment_svc, "Инициация оплаты / привязка карты", "REST")
+
+' Связи с БД
+Rel(catalog_svc, catalog_db, "Читает/пишет", "JDBC")
+Rel(review_svc, review_db, "Читает/пишет", "JDBC")
+Rel(cart_svc, cart_db, "Читает/пишет", "Spring Data Redis")
+Rel(order_svc, order_db, "Читает/пишет", "JDBC")
+Rel(inventory_svc, inventory_db, "Читает/пишет", "JDBC")
+Rel(payment_svc, payment_db, "Читает/пишет", "JDBC")
+Rel(delivery_svc, delivery_db, "Читает/пишет", "JDBC")
+
+' Внешние интеграции
+Rel(payment_svc, payment_gateway, "Списание / возврат средств", "HTTPS / Webhook")
+Rel(delivery_svc, logistics_provider, "Создание заявки / получение статусов", "HTTPS / Webhook")
+
+' Асинхронное взаимодействие через Kafka
+Rel(review_svc, topic_catalog, "Публикует ReviewAdded", "Kafka")
+Rel(inventory_svc, topic_catalog, "Публикует StockUpdated", "Kafka")
+Rel(topic_catalog, catalog_svc, "Потребляет (обновляет рейтинг и наличие)", "Kafka")
+
+Rel(order_svc, topic_orders, "Публикует OrderCreated, OrderCancelled", "Kafka")
+Rel(topic_orders, inventory_svc, "Потребляет", "Kafka")
+Rel(topic_orders, cart_svc, "Потребляет (очистка корзины)", "Kafka")
+Rel(topic_orders, notification_svc, "Потребляет", "Kafka")
+
+Rel(inventory_svc, topic_inventory, "Публикует StockReserved, StockReservationFailed", "Kafka")
+Rel(topic_inventory, order_svc, "Потребляет", "Kafka")
+Rel(topic_inventory, payment_svc, "Потребляет", "Kafka")
+
+Rel(payment_svc, topic_payments, "Публикует PaymentSucceeded, PaymentFailed, RefundSucceeded", "Kafka")
+Rel(topic_payments, order_svc, "Потребляет", "Kafka")
+Rel(topic_payments, inventory_svc, "Потребляет (снятие резерва при ошибке)", "Kafka")
+Rel(topic_payments, delivery_svc, "Потребляет (запуск доставки)", "Kafka")
+Rel(topic_payments, notification_svc, "Потребляет", "Kafka")
+
+Rel(delivery_svc, topic_delivery, "Публикует DeliveryCreated, DeliveryFailed, DeliveryStatusUpdated", "Kafka")
+Rel(topic_delivery, order_svc, "Потребляет", "Kafka")
+Rel(topic_delivery, payment_svc, "Потребляет (возврат при сбое доставки)", "Kafka")
+Rel(topic_delivery, inventory_svc, "Потребляет (снятие резерва при сбое)", "Kafka")
+Rel(topic_delivery, notification_svc, "Потребляет", "Kafka")
+
+@enduml
