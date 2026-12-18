@@ -1,0 +1,92 @@
+@startuml C2_NovaMarket_OrderHistory_CQRS
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Контейнерная диаграмма (C2) — NovaMarket: История покупок (паттерн CQRS)
+
+Person(buyer, "Покупатель", "Просматривает историю покупок, скачивает чеки, повторяет заказы")
+Person(seller, "Продавец", "Управляет товарами и отслеживает заказы")
+
+System_Boundary(novamarket, "NovaMarket Platform (Kubernetes Cluster)") {
+    
+    Container(client_apps, "Client Apps", "Mobile App / Web", "Клиентские приложения покупателя и продавца")
+    Container(api_gateway, "API Gateway", "NGINX", "Маршрутизация запросов, SSL-терминация, Rate Limiting")
+
+    ' Write-сервисы (Command side)
+    Container(catalog_svc, "Catalog Service", "Java 21, Spring Boot", "Каталог товаров, цены, описания, фото")
+    Container(review_svc, "Review Service", "Java 21, Spring Boot", "Прием и хранение отзывов покупателей")
+    Container(cart_svc, "Cart Service", "Java 21, Spring Boot", "Корзина покупателя (в т.ч. повтор заказа)")
+    Container(order_svc, "Order Service (Command)", "Java 21, Spring Boot", "Создание и управление жизненным циклом заказов")
+    Container(inventory_svc, "Inventory Service", "Java 21, Spring Boot", "Учет складских остатков и резервирование")
+    Container(payment_svc, "Payment Service", "Java 21, Spring Boot", "Проведение платежей, хранение ссылок на чеки")
+    Container(delivery_svc, "Delivery Service", "Java 21, Spring Boot", "Управление доставкой и трек-номерами")
+    Container(notification_svc, "Notification Service", "Java 21, Spring Boot", "Отправка уведомлений")
+
+    ' Read-сервис (Query side - CQRS)
+    Container(order_history_svc, "Order History Query Service", "Java 21, Spring Boot", "Read-модель (CQRS): быстрая выдача списка и деталей истории заказов")
+
+    ' Брокер сообщений
+    ContainerQueue(topic_catalog, "Topic: catalog-events", "Apache Kafka", "События создания/обновления товаров")
+    ContainerQueue(topic_orders, "Topic: order-events", "Apache Kafka", "События заказа (OrderCreated, OrderCancelled, OrderCompleted)")
+    ContainerQueue(topic_inventory, "Topic: inventory-events", "Apache Kafka", "События резервирования")
+    ContainerQueue(topic_payments, "Topic: payment-events", "Apache Kafka", "События оплаты и генерации чека (PaymentSucceeded, ReceiptGenerated)")
+    ContainerQueue(topic_delivery, "Topic: delivery-events", "Apache Kafka", "События доставки (DeliveryCreated, DeliveryStatusUpdated)")
+
+    ' Базы данных
+    ContainerDb(catalog_db, "Catalog DB", "PostgreSQL / Elasticsearch", "Данные каталога")
+    ContainerDb(review_db, "Review DB", "PostgreSQL", "Отзывы")
+    ContainerDb(cart_db, "Cart DB", "Redis", "Корзины")
+    ContainerDb(order_db, "Order DB", "PostgreSQL", "Транзакционная БД заказов (Write)")
+    ContainerDb(inventory_db, "Inventory DB", "PostgreSQL", "Остатки")
+    ContainerDb(payment_db, "Payment DB", "PostgreSQL", "Транзакции и чеки")
+    ContainerDb(delivery_db, "Delivery DB", "PostgreSQL", "Доставки")
+    
+    ' Read-оптимизированная БД для CQRS
+    ContainerDb(order_history_db, "Order History Read DB", "MongoDB + Redis Cache", "Денормализованная проекция истории заказов (Materialized View)")
+}
+
+System_Ext(payment_gateway, "Платежный шлюз / ОФД", "Внешний эквайринг и фискализация чеков")
+System_Ext(logistics_provider, "Логистический провайдер", "Внешняя служба доставки")
+
+' Взаимодействие пользователей
+Rel(buyer, client_apps, "Использует", "HTTPS")
+Rel(seller, client_apps, "Использует", "HTTPS")
+Rel(client_apps, api_gateway, "API запросы", "REST / JSON")
+
+' Маршрутизация через API Gateway
+Rel(api_gateway, order_history_svc, "GET /api/v1/order-history (Список и детали заказов)", "REST")
+Rel(api_gateway, order_svc, "POST /api/v1/orders (Создание заказа)", "REST")
+Rel(api_gateway, cart_svc, "POST /api/v1/cart/repeat (Повтор заказа в корзину)", "REST")
+Rel(api_gateway, review_svc, "POST /api/v1/reviews (Оставить отзыв)", "REST")
+Rel(api_gateway, catalog_svc, "GET /api/v1/catalog", "REST")
+Rel(api_gateway, payment_svc, "POST /api/v1/payments", "REST")
+
+' Связи с БД
+Rel(order_history_svc, order_history_db, "Быстрое чтение готовых документов", "Spring Data MongoDB / Redis")
+Rel(order_svc, order_db, "Читает/пишет", "JDBC")
+Rel(catalog_svc, catalog_db, "Читает/пишет", "JDBC")
+Rel(review_svc, review_db, "Читает/пишет", "JDBC")
+Rel(cart_svc, cart_db, "Читает/пишет", "Spring Data Redis")
+Rel(inventory_svc, inventory_db, "Читает/пишет", "JDBC")
+Rel(payment_svc, payment_db, "Читает/пишет", "JDBC")
+Rel(delivery_svc, delivery_db, "Читает/пишет", "JDBC")
+
+' Внешние системы
+Rel(payment_svc, payment_gateway, "Оплата и получение ссылки на чек", "HTTPS")
+Rel(delivery_svc, logistics_provider, "Заявки и статусы доставки", "HTTPS")
+
+' Публикация событий в Kafka
+Rel(catalog_svc, topic_catalog, "Публикует ProductUpdated", "Kafka")
+Rel(order_svc, topic_orders, "Публикует OrderCreated, OrderCancelled", "Kafka")
+Rel(inventory_svc, topic_inventory, "Публикует StockReserved, StockReservationFailed", "Kafka")
+Rel(payment_svc, topic_payments, "Публикует PaymentSucceeded, ReceiptGenerated, RefundSucceeded", "Kafka")
+Rel(delivery_svc, topic_delivery, "Публикует DeliveryCreated, DeliveryStatusUpdated", "Kafka")
+
+' Потребление событий для построения Read-модели (CQRS Projection)
+Rel(topic_orders, order_history_svc, "Потребляет (создание/отмена заказа)", "Kafka")
+Rel(topic_payments, order_history_svc, "Потребляет (способ оплаты, сумма, URL чека)", "Kafka")
+Rel(topic_delivery, order_history_svc, "Потребляет (способ и статус доставки, трек)", "Kafka")
+Rel(topic_catalog, order_history_svc, "Потребляет (названия и фото товаров)", "Kafka")
+
+@enduml
