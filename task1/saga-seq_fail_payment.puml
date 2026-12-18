@@ -1,0 +1,48 @@
+@startuml Saga_Payment_Failed
+title Saga-хореография: Сценарий с ошибкой оплаты (Компенсация резерва)
+
+actor "Покупатель" as Buyer
+participant "Order Service" as Order
+queue "Apache Kafka" as Kafka
+participant "Inventory Service" as Inventory
+participant "Payment Service" as Payment
+participant "Платежный шлюз" as ExtPay
+participant "Notification Service" as Notify
+
+Buyer -> Order: POST /orders
+Order -> Order: Статус: CREATED
+Order ->> Kafka: OrderCreated
+
+Kafka ->> Inventory: OrderCreated
+Inventory -> Inventory: Зарезервировать товары
+Inventory ->> Kafka: StockReserved
+
+Kafka ->> Order: StockReserved
+Order -> Order: Статус: AWAITING_PAYMENT
+
+Kafka ->> Payment: StockReserved
+activate Payment
+Payment -> ExtPay: Запрос на списание средств
+ExtPay -->> Payment: Ошибка (Недостаточно средств / Таймаут)
+Payment -> Payment: Зафиксировать отказ
+Payment ->> Kafka: PaymentFailed
+deactivate Payment
+
+par Компенсирующие действия при PaymentFailed
+    Kafka ->> Inventory: PaymentFailed
+    activate Inventory
+    Inventory -> Inventory: Снять резерв (вернуть остатки)
+    Inventory ->> Kafka: StockReservationCancelled
+    deactivate Inventory
+else
+    Kafka ->> Order: PaymentFailed
+    activate Order
+    Order -> Order: Статус: CANCELLED (Причина: Ошибка оплаты)
+    Order ->> Kafka: OrderCancelled
+    deactivate Order
+else
+    Kafka ->> Notify: PaymentFailed
+    Notify -> Buyer: Push: Оплата не прошла, заказ отменён
+end
+
+@enduml

@@ -1,0 +1,52 @@
+@startuml Saga_Delivery_Failed
+title Saga-хореография: Сценарий с ошибкой доставки (Возврат средств + Снятие резерва)
+
+actor "Покупатель" as Buyer
+participant "Order Service" as Order
+queue "Apache Kafka" as Kafka
+participant "Inventory Service" as Inventory
+participant "Payment Service" as Payment
+participant "Платежный шлюз" as ExtPay
+participant "Delivery Service" as Delivery
+participant "Логистика" as ExtLog
+participant "Notification Service" as Notify
+
+note over Order, ExtPay: Этапы OrderCreated -> StockReserved -> PaymentSucceeded прошли успешно
+
+Kafka ->> Delivery: PaymentSucceeded
+activate Delivery
+Delivery -> ExtLog: Создать заявку на доставку
+ExtLog -->> Delivery: Ошибка (Адрес вне зоны доставки / Сбой API)
+Delivery ->> Kafka: DeliveryCreationFailed
+deactivate Delivery
+
+par Компенсирующие действия при DeliveryCreationFailed
+    Kafka ->> Payment: DeliveryCreationFailed
+    activate Payment
+    Payment -> ExtPay: Запрос на возврат средств (Refund)
+    ExtPay -->> Payment: Возврат подтверждён
+    Payment ->> Kafka: RefundSucceeded
+    deactivate Payment
+else
+    Kafka ->> Inventory: DeliveryCreationFailed
+    activate Inventory
+    Inventory -> Inventory: Снять резерв товаров
+    Inventory ->> Kafka: StockReservationCancelled
+    deactivate Inventory
+else
+    Kafka ->> Order: DeliveryCreationFailed
+    activate Order
+    Order -> Order: Статус: CANCELLED (Причина: Ошибка доставки)
+    Order ->> Kafka: OrderCancelled
+    deactivate Order
+end
+
+par Уведомление об успешном возврате
+    Kafka ->> Order: RefundSucceeded
+    Order -> Order: Обновить статус платежа: REFUNDED
+else
+    Kafka ->> Notify: RefundSucceeded
+    Notify -> Buyer: Push: Заказ отменён из-за сбоя доставки. Деньги возвращены.
+end
+
+@enduml
